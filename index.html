@@ -67,12 +67,8 @@
           .from("#intro h1", { y: 40, opacity: 0, duration: 0.55 }, 0.2)
           .from("#intro p", { y: 24, opacity: 0, duration: 0.45 }, 0.4);
       }
-      window.__hf = {
-        duration: 5.0,
-        seek: function (t) {
-          if (tl) tl.seek(Math.max(0, Math.min(5.0, t)), false);
-        }
-      };
+      window.__timelines = window.__timelines || {};
+      window.__timelines.main = tl;
     })();
   </script>
 </body>

@@ -24,5 +24,5 @@ jobs:
         run: |
           python3 -m py_compile scripts/render_video.py
           if [ -d "$(pwd)/.tools/node-v22.24.0-linux-x64/bin" ]; then export PATH="$(pwd)/.tools/node-v22.24.0-linux-x64/bin:$PATH"; fi
-          npx hyperframes lint .
+          npx hyperframes lint --verbose
           python3 scripts/render_video.py --help
