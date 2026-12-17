@@ -1,0 +1,8 @@
+node_modules/
+dist/
+output/
+work/
+public/media/
+*.mp4
+.DS_Store
+__pycache__/
