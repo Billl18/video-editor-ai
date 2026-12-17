@@ -47,5 +47,10 @@ if [ ! -d "$ROOT_DIR/node_modules/hyperframes" ]; then
   npm install --no-audit --no-fund
 fi
 
+if [ -f "$ROOT_DIR/node_modules/gsap/dist/gsap.min.js" ]; then
+  mkdir -p "$ROOT_DIR/assets"
+  cp -f "$ROOT_DIR/node_modules/gsap/dist/gsap.min.js" "$ROOT_DIR/assets/gsap.min.js"
+fi
+
 npx hyperframes --help >/dev/null
 echo "[ok] HyperFrames Video Editor ready at $ROOT_DIR"

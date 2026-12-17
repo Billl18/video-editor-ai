@@ -1,5 +1,6 @@
 .tools/
 node_modules/
+assets/gsap.min.js
 output/
 work/
 *.mp4
