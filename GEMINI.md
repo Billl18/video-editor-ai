@@ -1,23 +1,14 @@
-# Video Editor AI Engine (`Remotion + FFmpeg`)
+# Video Editor AI Engine (`HyperFrames + Portable Node 22 + FFmpeg`)
 
-Mesin editing video headless berbasis **Remotion (React + `@remotion/transitions`) + `<OffthreadVideo>`** untuk menggabungkan footage video/foto, transisi, teks overlay, audio BGM, dan animasi produk menjadi `.mp4`.
+Mesin editing video headless berbasis **HyperFrames (`heygen-com/hyperframes`) + HTML/CSS/GSAP + FFmpeg**.
 
 ## 1. Setup & Perintah CLI
-1. Install dependensi sekali:
+1. Jalankan sekali sebagai perintah tunggal (otomatis mengunduh Node.js `v22.24.0` portabel ke `.tools/` jika Node sistem `< 22.19`, lalu install `hyperframes` & `gsap`):
    ```bash
    bash scripts/setup.sh
    ```
-2. Tulis timeline ke `work/timeline.json`, lalu render via 1 perintah tunggal:
+2. Tulis komposisi HTML/CSS/JS di folder proyek (mis. `work/clip/index.html`) menggunakan kontrak HyperFrames (`data-composition-id`, `data-start`, `data-duration`, `data-width`, `data-height`, serta `window.__hf.seek(t)` untuk animasi GSAP/deterministik), lalu jalankan via 1 perintah tunggal:
    ```bash
-   python3 scripts/render_video.py work/timeline.json --out output/result.mp4
+   python3 scripts/render_video.py work/clip --out output/result.mp4 --fps 30
    ```
-
-## 2. Format `timeline.json`
-- `width`, `height`, `fps` (contoh `1080×1920` 9:16 atau `1920×1080` 16:9, `30` fps).
-- `bgm`: `{ "src": "work/music.mp3", "volume": 0.25 }` *(opsional)*.
-- `scenes`: array adegan:
-  - `type: "footage"` (`src`, `trimBeforeSec`, `playbackRate`, `fit`, `volume`, `kenBurns`, `overlayText`)
-  - `type: "image"` (`src`, `kenBurns`, `fit`, `overlayText`)
-  - `type: "product"` (`title`, `subtitle`, `badge`, `imageSrc`, `bgColor`, `accentColor`, `animation`: `"spring-pop" | "slide-up" | "float"`)
-  - `type: "title"` (`headline`, `subheadline`, `bgColor`, `textColor`, `accentColor`)
-  - `transition`: `{ "type": "fade" | "slide" | "wipe" | "flip" | "clockWipe" | "none", "direction": "from-left" | "from-right" | "from-top" | "from-bottom", "durationSec": 0.5 }`
+   *(Menjalankan `hyperframes lint` → `hyperframes check` → `hyperframes render` secara otomatis memakai Node 22 portabel.)*

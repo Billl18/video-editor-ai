@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """
-Single-command headless video renderer for Video Editor AI (Remotion):
-  python3 scripts/render_video.py work/timeline.json --out output/result.mp4
+Single-command headless HyperFrames renderer (automatically uses portable .tools/ Node 22):
+  python3 scripts/render_video.py . --out output/result.mp4
+  python3 scripts/render_video.py work/my_clip --out output/my_clip.mp4 --fps 30
 """
 
 from __future__ import annotations
 
 import argparse
-import json
+import os
 import shutil
 import subprocess
 import sys
@@ -16,55 +17,43 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 
 
-def _stage_media_if_local(src: str, media_dir: Path) -> str:
-    if not src or src.startswith(("http://", "https://", "data:")):
-        return src
-    p = Path(src)
-    if not p.is_absolute():
-        cand = (ROOT / p).resolve()
-        if not cand.is_file():
-            return src
-        p = cand
-    if not p.is_file():
-        raise FileNotFoundError(f"Media file not found: {src}")
-    media_dir.mkdir(parents=True, exist_ok=True)
-    dst = media_dir / p.name
-    if p.resolve() != dst.resolve():
-        shutil.copy2(p, dst)
-    return f"media/{dst.name}"
+def _build_env() -> dict[str, str]:
+    env = os.environ.copy()
+    tools_dir = ROOT / ".tools"
+    if tools_dir.is_dir():
+        for cand in sorted(tools_dir.glob("node-v22*-linux-x64/bin")):
+            if (cand / "node").is_file():
+                env["PATH"] = f"{cand}:{env.get('PATH', '')}"
+                break
+
+    if not env.get("HYPERFRAMES_BROWSER_PATH"):
+        for br in ("/usr/bin/google-chrome", "/usr/bin/chromium", "/usr/bin/chromium-browser"):
+            if Path(br).is_file():
+                env["HYPERFRAMES_BROWSER_PATH"] = br
+                break
+    return env
 
 
-def prepare_props(timeline_path: Path) -> Path:
-    data = json.loads(timeline_path.read_text(encoding="utf-8"))
-    media_dir = ROOT / "public" / "media"
-
-    if isinstance(data.get("bgm"), dict) and data["bgm"].get("src"):
-        data["bgm"]["src"] = _stage_media_if_local(str(data["bgm"]["src"]), media_dir)
-
-    for sc in data.get("scenes", []):
-        if isinstance(sc, dict):
-            if sc.get("src"):
-                sc["src"] = _stage_media_if_local(str(sc["src"]), media_dir)
-            if sc.get("imageSrc"):
-                sc["imageSrc"] = _stage_media_if_local(str(sc["imageSrc"]), media_dir)
-
-    staged = timeline_path.with_suffix(".staged.json")
-    staged.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
-    return staged
+def _run_step(cmd: list[str], cwd: Path, env: dict[str, str]) -> None:
+    print(f"[run] {' '.join(cmd)}")
+    res = subprocess.run(cmd, cwd=str(cwd), env=env)
+    if res.returncode != 0:
+        raise SystemExit(res.returncode)
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Render timeline.json into MP4 via headless Remotion.")
-    parser.add_argument("timeline", help="Path to timeline JSON file (e.g. work/timeline.json).")
-    parser.add_argument("--out", default="output/video.mp4", help="Output MP4 path.")
-    parser.add_argument("--comp", default="MainVideo", help="Remotion composition ID (default: MainVideo).")
+    parser = argparse.ArgumentParser(description="Lint, check, and render a HyperFrames project to MP4.")
+    parser.add_argument("project", nargs="?", default=".", help="Path to folder containing index.html (default: repo root).")
+    parser.add_argument("--out", default="output/result.mp4", help="Output MP4 path.")
+    parser.add_argument("--fps", type=int, default=30, help="Target FPS (default: 30).")
+    parser.add_argument("--skip-check", action="store_true", help="Skip headless check gate before render.")
     args = parser.parse_args()
 
-    tl_path = Path(args.timeline)
-    if not tl_path.is_absolute():
-        tl_path = (Path.cwd() / tl_path).resolve()
-    if not tl_path.is_file():
-        print(f"[error] Timeline JSON not found: {tl_path}", file=sys.stderr)
+    proj_dir = Path(args.project)
+    if not proj_dir.is_absolute():
+        proj_dir = (Path.cwd() / proj_dir).resolve()
+    if not (proj_dir / "index.html").is_file():
+        print(f"[error] index.html not found inside {proj_dir}", file=sys.stderr)
         return 1
 
     out_path = Path(args.out)
@@ -72,21 +61,23 @@ def main() -> int:
         out_path = (ROOT / out_path).resolve()
     out_path.parent.mkdir(parents=True, exist_ok=True)
 
-    staged_props = prepare_props(tl_path)
-    npx_bin = shutil.which("npx") or "npx"
-    cmd = [
-        npx_bin,
-        "remotion",
-        "render",
-        "src/index.ts",
-        args.comp,
-        str(out_path),
-        f"--props={staged_props}",
+    env = _build_env()
+    npx_bin = shutil.which("npx", path=env.get("PATH")) or "npx"
+
+    _run_step([npx_bin, "hyperframes", "lint", str(proj_dir)], cwd=ROOT, env=env)
+    if not args.skip_check:
+        _run_step([npx_bin, "hyperframes", "check", str(proj_dir)], cwd=ROOT, env=env)
+
+    render_cmd = [
+        npx_bin, "hyperframes", "render", str(proj_dir),
+        "--output", str(out_path),
+        "--fps", str(args.fps),
     ]
-    print(f"[run] {' '.join(cmd)}")
-    res = subprocess.run(cmd, cwd=str(ROOT))
-    if res.returncode != 0:
-        return res.returncode
+    if env.get("HYPERFRAMES_BROWSER_PATH"):
+        render_cmd.extend(["--browser-path", env["HYPERFRAMES_BROWSER_PATH"]])
+
+    _run_step(render_cmd, cwd=ROOT, env=env)
+
     if not out_path.is_file():
         print(f"[error] Render finished without output file: {out_path}", file=sys.stderr)
         return 1

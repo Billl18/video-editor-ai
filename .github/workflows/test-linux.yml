@@ -1,0 +1,25 @@
+name: Verify HyperFrames Linux Pipeline
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Run setup.sh (auto Node 22 + hyperframes)
+        run: |
+          chmod +x scripts/setup.sh
+          bash scripts/setup.sh
+
+      - name: Syntax check & HyperFrames lint
+        run: |
+          python3 -m py_compile scripts/render_video.py
+          if [ -d "$(pwd)/.tools/node-v22.24.0-linux-x64/bin" ]; then export PATH="$(pwd)/.tools/node-v22.24.0-linux-x64/bin:$PATH"; fi
+          npx hyperframes lint .
+          python3 scripts/render_video.py --help
