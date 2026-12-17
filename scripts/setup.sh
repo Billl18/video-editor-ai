@@ -47,5 +47,5 @@ if [ ! -d "$ROOT_DIR/node_modules/hyperframes" ]; then
   npm install --no-audit --no-fund
 fi
 
-npx hyperframes --version
+npx hyperframes --help >/dev/null
 echo "[ok] HyperFrames Video Editor ready at $ROOT_DIR"
